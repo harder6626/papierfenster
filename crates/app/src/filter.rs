@@ -242,6 +242,7 @@ impl Editor {
         let before = rules.clone();
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+            ui.spacing_mut().interact_size.y = 34.0;
             self.search(ui, rules);
             for relation in &RELATIONS {
                 if cx.session.can(&format!("view_{}", relation.kind.right())) {
@@ -286,7 +287,13 @@ impl Editor {
             47 => "application/pdf",
             _ => t("Filter"),
         };
-        let edit = ui.add(TextEdit::singleline(&mut self.text).hint_text(hint).desired_width(210.0));
+        let edit = ui.add(
+            TextEdit::singleline(&mut self.text)
+                .hint_text(hint)
+                .desired_width(210.0)
+                .min_size(vec2(0.0, 34.0))
+                .align(egui::Align2::LEFT_CENTER),
+        );
         if std::mem::take(&mut self.focus) {
             edit.request_focus();
         }
@@ -558,23 +565,30 @@ fn custom(ui: &mut Ui, cx: &mut Cx, rules: &mut Vec<Rule>) {
     let id = b.id.with("abfrage");
     Popup::menu(&b).close_behavior(PopupCloseBehavior::CloseOnClickOutside).width(520.0).show(|ui| {
         ui.set_min_width(500.0);
-        let stored = now.as_deref().and_then(|q| serde_json::from_str::<Value>(q).ok());
-        // Halb fertige Abfragen bleiben nur hier; erst vollständige kommen in die Regeln.
-        let mut draft: Value = ui
-            .data(|d| d.get_temp::<(Option<String>, Value)>(id))
-            .filter(|(of, _)| *of == now)
-            .map(|d| d.1)
-            .or_else(|| stored.map(as_group))
-            .unwrap_or_else(|| json!(["AND", [[Value::Null, "exists", true]]]));
-        group(ui, cx, &mut draft, 0);
-        let complete = clean(&draft);
-        let text = complete.as_ref().map(ToString::to_string);
-        if text != now {
+        let mut text = now.clone();
+        if query(ui, cx, id, &mut text) {
             rules.retain(|r| r.kind != 42);
             rules.extend(text.as_deref().map(|q| Rule::new(42, q)));
         }
-        ui.data_mut(|d| d.insert_temp(id, (text, draft)));
     });
+}
+
+/// Abfrage nach Zusatzfeldern bearbeiten; `text` ist die Form für den Server.
+pub fn query(ui: &mut Ui, cx: &mut Cx, id: egui::Id, text: &mut Option<String>) -> bool {
+    let stored = text.as_deref().and_then(|q| serde_json::from_str::<Value>(q).ok());
+    // Halb fertige Abfragen bleiben nur hier; erst vollständige kommen in die Regeln.
+    let mut draft: Value = ui
+        .data(|d| d.get_temp::<(Option<String>, Value)>(id))
+        .filter(|(of, _)| of == text)
+        .map(|d| d.1)
+        .or_else(|| stored.map(as_group))
+        .unwrap_or_else(|| json!(["AND", [[Value::Null, "exists", true]]]));
+    group(ui, cx, &mut draft, 0);
+    let new = clean(&draft).map(|q| q.to_string());
+    let changed = new != *text;
+    *text = new;
+    ui.data_mut(|d| d.insert_temp(id, (text.clone(), draft)));
+    changed
 }
 
 fn is_group(v: &Value) -> bool {

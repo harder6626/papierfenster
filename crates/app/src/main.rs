@@ -1,9 +1,12 @@
 //! Papierfenster für Paperless – native Mac-App für Paperless-ngx.
 
+mod admin;
 mod autostart;
 mod backend;
 mod bulk;
+mod chat;
 mod config;
+mod config_fields;
 mod dashboard;
 mod dates;
 #[cfg(feature = "devtools")]
@@ -12,25 +15,32 @@ mod document;
 mod documents;
 mod fields;
 mod filter;
+mod form;
 mod i18n;
 mod images;
 mod inbox;
 mod login;
 mod mac;
+mod mail;
+mod manage;
 mod menu;
 mod notify_user;
+mod ocr;
 mod offline;
 mod pages;
 mod pdf;
 mod pdfedit;
+mod people;
 mod quick;
 mod session;
+mod settings;
 mod shell;
 mod sidebar;
 mod store;
 mod theme;
 mod uploads;
 mod view;
+mod workflows;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, mpsc};
@@ -246,7 +256,33 @@ impl App {
         self.login = Some(Login::new(&self.config, None));
     }
 
+    /// Nach einem neuen API-Token mit diesem weiterarbeiten.
+    pub fn use_token(&mut self, token: String) {
+        let Some(client) = self.backend.client() else { return };
+        match client.with_token(&token) {
+            Ok(client) => {
+                self.ready(client, None);
+                let (config, backend) = (self.config.clone(), self.backend.clone());
+                std::thread::spawn(move || {
+                    let text = match config.store_token(&token) {
+                        Ok(()) => t("New token created.").to_owned(),
+                        Err(e) => tf("Keychain: {}", &[&e]),
+                    };
+                    backend.run(move |app| app.say(text));
+                });
+            }
+            Err(e) => self.say(backend::explain(&e)),
+        }
+    }
+
     // ---- Seiten ----
+
+    /// Ändert eine Ansicht, falls sie gerade offen ist.
+    pub fn with_page<T: View>(&mut self, f: impl FnOnce(&mut T)) {
+        if let Some(view) = (&mut *self.view as &mut dyn std::any::Any).downcast_mut::<T>() {
+            f(view);
+        }
+    }
 
     pub fn go(&mut self, route: Route) {
         if route == self.page && !matches!(route, Route::Documents(_)) {

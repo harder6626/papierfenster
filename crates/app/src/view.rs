@@ -194,9 +194,12 @@ pub fn secret(ui: &mut Ui, label: &str, text: &mut String) -> bool {
 }
 
 fn input(ui: &mut Ui, label: &str, text: &mut String, hidden: bool) -> bool {
-    let name = ui.label(RichText::new(label).size(13.0));
-    let edit = TextEdit::singleline(text).password(hidden).desired_width(f32::INFINITY);
-    let changed = ui.add(edit).labelled_by(name.id).changed();
+    let name = (!label.is_empty()).then(|| ui.label(RichText::new(label).size(13.0)).id);
+    let edit = ui.add(TextEdit::singleline(text).password(hidden).desired_width(f32::INFINITY));
+    let changed = edit.changed();
+    if let Some(name) = name {
+        edit.labelled_by(name);
+    }
     ui.add_space(4.0);
     changed
 }
@@ -205,9 +208,9 @@ fn input(ui: &mut Ui, label: &str, text: &mut String, hidden: bool) -> bool {
 pub fn switch(ui: &mut Ui, on: &mut bool, label: &str, text: &str) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
-        let space = ui.available_width();
-        ui.allocate_ui_with_layout(vec2(space - 60.0, 0.0), Layout::top_down(Align::Min), |ui| {
-            ui.set_width(space - 60.0);
+        let space = (ui.available_width() - 60.0).max(40.0);
+        ui.allocate_ui_with_layout(vec2(space, 0.0), Layout::top_down(Align::Min), |ui| {
+            ui.set_width(space);
             ui.add(egui::Label::new(label).wrap());
             if !text.is_empty() {
                 muted(ui, text);
@@ -256,15 +259,6 @@ pub fn choice<T: PartialEq + Clone>(
             changed |= ui.selectable_value(value, option.clone(), *text).clicked();
         }
     });
-    changed
-}
-
-/// Mehrzeiliger Text, eine Angabe pro Zeile.
-pub fn lines(ui: &mut Ui, label: &str, list: &mut String, hint: &str) -> bool {
-    ui.label(RichText::new(label).size(13.0));
-    let edit = TextEdit::multiline(list).hint_text(hint).desired_rows(3).desired_width(f32::INFINITY);
-    let changed = ui.add(edit).changed();
-    ui.add_space(4.0);
     changed
 }
 

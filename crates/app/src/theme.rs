@@ -5,7 +5,7 @@ use std::sync::Arc;
 use eframe::egui::epaint::text::VariationCoords;
 use eframe::egui::{
     self, Align2, Color32, Context, CornerRadius, CursorIcon, FontData, FontDefinitions, FontFamily, FontId,
-    Painter, Pos2, Response, RichText, Role, Sense, Stroke, Ui, Vec2, WidgetInfo, vec2,
+    Painter, Pos2, Response, Role, Sense, Stroke, Ui, Vec2, WidgetInfo, vec2,
 };
 /// Zeichen aus der Symbolschrift „Material Design Icons“.
 pub mod icon {
@@ -31,13 +31,13 @@ pub mod icon {
     pub const TASKS: char = '\u{F0756}';
     pub const LOGS: char = '\u{F09ED}';
     pub const STATUS: char = '\u{F05F6}';
-    pub const HELP: char = '\u{F0625}';
     pub const SEARCH: char = '\u{F0349}';
     pub const CLOSE: char = '\u{F0156}';
     pub const PLUS: char = '\u{F0415}';
     pub const PENCIL: char = '\u{F0CB6}';
     pub const MORE: char = '\u{F01D9}';
     pub const DOWN: char = '\u{F0140}';
+    pub const UP: char = '\u{F0143}';
     pub const LEFT: char = '\u{F0141}';
     pub const RIGHT: char = '\u{F0142}';
     pub const BACK: char = '\u{F004D}';
@@ -59,7 +59,6 @@ pub mod icon {
     pub const COPY: char = '\u{F018F}';
     pub const SEND: char = '\u{F1165}';
     pub const CHAT: char = '\u{F036A}';
-    pub const NOTE: char = '\u{F11D7}';
     pub const HISTORY: char = '\u{F02DA}';
     pub const TURN_LEFT: char = '\u{F0465}';
     pub const TURN_RIGHT: char = '\u{F0467}';
@@ -76,12 +75,8 @@ pub mod icon {
     pub const PAUSE: char = '\u{F03E4}';
     pub const SPLIT: char = '\u{F0190}';
     pub const OPEN: char = '\u{F03CC}';
-    pub const EYE: char = '\u{F06D0}';
     pub const BOX: char = '\u{F0131}';
     pub const BOX_ON: char = '\u{F0132}';
-    pub const LAYERS: char = '\u{F09FE}';
-    pub const SAVE: char = '\u{F0818}';
-    pub const INFO: char = '\u{F02FD}';
 }
 
 #[derive(Clone, Copy)]
@@ -175,15 +170,6 @@ pub fn modal(ctx: &Context, id: egui::Id) -> egui::Modal {
     egui::Modal::new(id).frame(egui::Frame::popup(&style).inner_margin(20.0).corner_radius(18.0))
 }
 
-/// „Mehr“-Menü, das wie ein Symbol-Knopf aussieht.
-pub fn more_menu(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
-    ui.scope(|ui| {
-        ui.visuals_mut().widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
-        let sign = RichText::new(icon::MORE).font(symbols(22.0));
-        ui.menu_button(sign, add).response.on_hover_text(crate::i18n::t("More"));
-    });
-}
-
 pub fn paint_icon(painter: &Painter, center: Pos2, icon: char, size: f32, color: Color32) {
     painter.text(center, Align2::CENTER_CENTER, icon, FontId::new(size, family("symbole")), color);
 }
@@ -202,6 +188,17 @@ pub fn install(ctx: &Context) {
     fonts.font_data.insert("google-halbfett".into(), weight(530.0));
     fonts.font_data.insert("symbole".into(), Arc::new(icons));
     let normal = fonts.families.entry(FontFamily::Proportional).or_default();
+    // Pfeile wie ⌃⌥ und Schriften wie Chinesisch oder Arabisch fehlen in den eigenen Schriften.
+    let system = [
+        ("apple", "/System/Library/Fonts/Apple Symbols.ttf"),
+        ("unicode", "/System/Library/Fonts/Supplemental/Arial Unicode.ttf"),
+    ];
+    for (name, path) in system {
+        if let Ok(data) = std::fs::read(path) {
+            fonts.font_data.insert(name.into(), Arc::new(FontData::from_owned(data)));
+            normal.push(name.into());
+        }
+    }
     let fallback = normal.clone();
     normal.insert(0, "google".into());
     let mut bold = vec!["google-halbfett".to_owned()];
@@ -217,7 +214,8 @@ pub fn install(ctx: &Context) {
             s.spacing.interact_size.y = 28.0;
             let v = &mut s.visuals;
             v.panel_fill = c.bg;
-            v.window_fill = if v.dark_mode { c.field } else { c.bg };
+            // Felder müssen sich auch in Fenstern abheben.
+            v.window_fill = if v.dark_mode { c.card } else { c.bg };
             v.window_stroke = Stroke::new(1.0, c.border);
             v.window_corner_radius = CornerRadius::same(20);
             v.menu_corner_radius = CornerRadius::same(12);

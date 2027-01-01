@@ -38,6 +38,7 @@ sha2 = "0.11.0"
 tokio = { version = "1.55.1", features = ["rt-multi-thread", "sync", "time", "macros"] }
 tray-icon = "0.29.0"
 winit = { version = "0.30.13", default-features = false }
+qrcode = { version = "0.15.0", default-features = false }
 
 [dev-dependencies]
 papierfenster-mock = { path = "../mock" }

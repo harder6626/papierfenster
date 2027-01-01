@@ -453,10 +453,25 @@ impl Document {
 
     fn suggestions(&mut self, ui: &mut Ui, cx: &mut Cx) -> Value {
         let id = self.id;
-        let mut found =
-            cx.store.get(&format!("documents/{id}/suggestions/")).map_or(Value::Null, |v| (*v).clone());
-        if !cx.session.ai() {
+        let ai = cx.session.ai();
+        let source = cx.session.setting("document_editing.suggestion_source").as_str().unwrap_or("ai");
+        let (ai_only, ai_never) = (source == "ai", source == "ml");
+        let mut found = if ai && ai_only && self.suggest_ai {
+            Value::Null
+        } else {
+            cx.store.get(&format!("documents/{id}/suggestions/")).map_or(Value::Null, |v| (*v).clone())
+        };
+        if !ai {
             return found;
+        }
+        let automatic = cx.session.setting("document_editing.auto_suggest").as_bool() != Some(false);
+        if automatic && !ai_never && !self.suggest_ai {
+            let tags = cx.store.list(Kind::Tag);
+            self.suggest_ai = self
+                .edit
+                .ids("tags")
+                .iter()
+                .any(|id| tags.get(*id).is_some_and(|tag| tag.flag("is_inbox_tag")));
         }
         let path = format!("documents/{id}/ai_suggestions/");
         if self.suggest_ai {

@@ -502,10 +502,10 @@ pub fn custom_value(ui: &mut Ui, cx: &mut Cx, field: &Value, value: &mut Value, 
             let mut changed = false;
             ui.horizontal(|ui| {
                 changed |= ui
-                    .add(TextEdit::singleline(&mut currency).desired_width(36.0).margin(vec2(8.0, 4.0)))
+                    .add(TextEdit::singleline(&mut currency).desired_width(44.0).margin(vec2(8.0, 4.0)))
                     .changed();
                 let edit = TextEdit::singleline(&mut amount).hint_text("0.00");
-                changed |= ui.add(edit.desired_width(width - 76.0)).changed();
+                changed |= ui.add(edit.desired_width(width - 92.0)).changed();
             });
             if changed {
                 let code: String = currency

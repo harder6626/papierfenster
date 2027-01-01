@@ -137,14 +137,19 @@ pub fn extend_delegate() {
     let class: *const AnyClass = object.class();
     // SAFETY: Die Funktionen passen zu den Signaturen in NSApplicationDelegate (arm64: B = bool, Intel: c).
     unsafe {
+        macro_rules! imp {
+            ($f:expr) => {
+                std::mem::transmute::<*const (), Imp>($f as *const ())
+            };
+        }
         let add = |name: Sel, f: Imp, types: &std::ffi::CStr| {
             objc2::ffi::class_addMethod(class.cast_mut(), name, f, types.as_ptr());
         };
         let f: extern "C-unwind" fn(&NSObject, Sel, *mut AnyObject, Bool) -> Bool = reopen;
         let types = if cfg!(target_arch = "aarch64") { c"B@:@B" } else { c"c@:@c" };
-        add(sel!(applicationShouldHandleReopen:hasVisibleWindows:), std::mem::transmute::<_, Imp>(f), types);
+        add(sel!(applicationShouldHandleReopen:hasVisibleWindows:), imp!(f), types);
         let f: extern "C-unwind" fn(&NSObject, Sel, *mut AnyObject, &NSArray<NSURL>) = open_urls;
-        add(sel!(application:openURLs:), std::mem::transmute::<_, Imp>(f), c"v@:@@");
+        add(sel!(application:openURLs:), imp!(f), c"v@:@@");
     }
     // AppKit merkt sich beim Setzen, welche Methoden es gibt.
     NSApplication::sharedApplication(mtm).setDelegate(None);

@@ -330,6 +330,9 @@ impl Engine {
             }
             // Unbekannte Aufgabe: von vorn, die Prüfsumme verhindert Doppeltes.
             Err(trouble @ (Trouble::Later(_) | Trouble::Lost)) => {
+                if let Trouble::Later(reason) = &trouble {
+                    eprintln!("{}: {reason}", item.name());
+                }
                 eprintln!("{}: {trouble:?}", item.name());
                 entry.state = State::Waiting;
                 entry.not_before = Some(Instant::now() + AGAIN);

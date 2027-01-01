@@ -116,7 +116,7 @@ impl List {
         let mut items: Vec<Value> = Vec::new();
         let list = value.as_array().map_or_else(|| value.list("results"), Vec::as_slice);
         for item in list {
-            add(item, 0, &mut items);
+            add(item, &mut items);
         }
         if kind != Kind::Tag {
             items.sort_by_cached_key(|i| label(i).to_lowercase());
@@ -141,7 +141,7 @@ impl List {
 }
 
 /// Verschachtelte Tags kommen je nach Abfrage als Liste oder als Baum.
-fn add(item: &Value, depth: u64, out: &mut Vec<Value>) {
+fn add(item: &Value, out: &mut Vec<Value>) {
     if out.iter().rev().take(200).any(|i| i["id"] == item["id"]) {
         return;
     }
@@ -150,7 +150,7 @@ fn add(item: &Value, depth: u64, out: &mut Vec<Value>) {
     out.push(own);
     for child in children.iter().flat_map(|c| c.as_array().into_iter().flatten()) {
         if child.is_object() {
-            add(child, depth + 1, out);
+            add(child, out);
         }
     }
 }

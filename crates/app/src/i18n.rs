@@ -117,12 +117,9 @@ mod tests {
                     }
                     let mut rest = code[at + start.len()..].trim_start();
                     if start == "count(" {
-                        let Some(quote) = rest.find('"') else { continue };
-                        if rest[..quote].contains([';', '{', '\n'])
-                            && !rest[..quote].trim_end().ends_with(',')
-                        {
-                            continue;
-                        }
+                        // Die Anzahl davor kann selbst Texte enthalten; gesucht ist „{} …“.
+                        let end = rest.find(';').unwrap_or(rest.len()).min(400);
+                        let Some(quote) = rest.get(..end).and_then(|r| r.find("\"{}")) else { continue };
                         rest = &rest[quote..];
                     }
                     while let Some(body) = rest.strip_prefix('"') {
@@ -157,8 +154,12 @@ mod tests {
 
     #[test]
     fn everything_is_translated() {
-        let missing: std::collections::BTreeSet<_> =
-            used().into_iter().filter(|(_, text)| !text.is_empty() && !table().contains_key(text)).collect();
+        let missing: std::collections::BTreeSet<_> = used()
+            .into_iter()
+            // Namen von JSON-Feldern in `count(…)` sind keine Texte.
+            .filter(|(_, text)| !["", "document_count", "permissions", "zones"].contains(&&**text))
+            .filter(|(_, text)| !table().contains_key(text))
+            .collect();
         let list: Vec<String> = missing.iter().map(|(f, t)| format!("{f}: {t:?}")).collect();
         assert!(list.is_empty(), "{} ohne Übersetzung:\n{}", list.len(), list.join("\n"));
     }
