@@ -109,6 +109,8 @@ impl Script {
                 self.wait = Some(Instant::now() + Duration::from_millis(300));
             }
             "close" => ctx.send_viewport_cmd(ViewportCommand::Close),
+            // Echte Tasten durch das Menü: `cmd a`, `cmd v`
+            "cmd" => crate::mac::press_command(p[1], if p[1] == "v" { 9 } else { 0 }),
             "quick" => self.quick = true,
             "show" => crate::mac::show_window(),
             "page" => self.page = Some(p[1].to_owned()),

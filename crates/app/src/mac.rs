@@ -11,9 +11,12 @@ use eframe::egui::Context;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, Bool, Imp, NSObject, Sel};
 use objc2::{AnyThread, MainThreadMarker, define_class, msg_send, sel};
-use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSPasteboard, NSView, NSWindow};
+use objc2_app_kit::{
+    NSApplication, NSApplicationActivationPolicy, NSEvent, NSEventModifierFlags, NSEventType, NSPasteboard,
+    NSView, NSWindow,
+};
 use objc2_foundation::{
-    NSAppleEventDescriptor, NSAppleEventManager, NSArray, NSBundle, NSOperationQueue, NSProcessInfo,
+    NSAppleEventDescriptor, NSAppleEventManager, NSArray, NSBundle, NSOperationQueue, NSPoint, NSProcessInfo,
     NSString, NSURL,
 };
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -35,6 +38,9 @@ pub fn attach(window: &impl HasWindowHandle, ctx: &Context) {
     let RawWindowHandle::AppKit(handle) = handle.as_raw() else { return };
     // SAFETY: winit garantiert einen gültigen NSView, solange das Fenster lebt.
     let view = unsafe { Retained::retain(handle.ns_view.as_ptr().cast::<NSView>()) };
+    if let Some(view) = &view {
+        extend_view(view);
+    }
     CONTENT.with(|c| *c.borrow_mut() = view);
 }
 
@@ -147,6 +153,77 @@ pub fn hide_window() {
         }
         NSApplication::sharedApplication(mtm).setActivationPolicy(NSApplicationActivationPolicy::Accessory);
     });
+}
+
+/// Echte ⌘-Taste in die App legen, wie von der Tastatur.
+fn press(view: Option<&NSObject>, key: &str, code: u16) {
+    let Some(mtm) = MainThreadMarker::new() else { return };
+    let app = NSApplication::sharedApplication(mtm);
+    let key = NSString::from_str(key);
+    let window = app.keyWindow().map_or(0, |w| w.windowNumber());
+    let event = NSEvent::keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode(
+        NSEventType::KeyDown,
+        NSPoint::ZERO,
+        NSEventModifierFlags::Command,
+        0.0,
+        window,
+        None,
+        &key,
+        &key,
+        false,
+        code,
+    );
+    let Some(event) = event else { return };
+    match view {
+        // SAFETY: Nur Ansichten von winit kommen hier an; sie kennen `keyDown:`.
+        Some(view) => unsafe { msg_send![view, keyDown: &*event] },
+        None => app.postEvent_atStart(&event, false),
+    }
+}
+
+/// „Bearbeiten“ im Menü fängt ⌘X, ⌘C, ⌘V und ⌘A ab und ruft `cut:`, `copy:`, `paste:` und `selectAll:` auf.
+/// Die Ansicht von winit kennt diese Befehle nicht; hier bekommt sie die Taste doch noch, auch nach einem Klick
+/// ins Menü. Gilt für alle Fenster, denn die Klasse ist dieselbe.
+fn extend_view(view: &NSView) {
+    extern "C-unwind" fn cut(view: &NSObject, _: Sel, _: *mut AnyObject) {
+        press(Some(view), "x", 7);
+    }
+    extern "C-unwind" fn copy(view: &NSObject, _: Sel, _: *mut AnyObject) {
+        press(Some(view), "c", 8);
+    }
+    extern "C-unwind" fn paste(view: &NSObject, _: Sel, _: *mut AnyObject) {
+        press(Some(view), "v", 9);
+    }
+    extern "C-unwind" fn select_all(view: &NSObject, _: Sel, _: *mut AnyObject) {
+        press(Some(view), "a", 0);
+    }
+    type Action = extern "C-unwind" fn(&NSObject, Sel, *mut AnyObject);
+    let object: &AnyObject = view.as_ref();
+    let class: *const AnyClass = object.class();
+    let all: [(Sel, Action); 4] =
+        [(sel!(cut:), cut), (sel!(copy:), copy), (sel!(paste:), paste), (sel!(selectAll:), select_all)];
+    for (name, action) in all {
+        // SAFETY: Die Funktionen passen zur Signatur einer Menü-Aktion.
+        unsafe {
+            let action = std::mem::transmute::<*const (), Imp>(action as *const ());
+            objc2::ffi::class_addMethod(class.cast_mut(), name, action, c"v@:@".as_ptr());
+        }
+    }
+}
+
+/// Fügt die Zwischenablage ins gerade aktive Textfeld ein.
+pub fn paste() {
+    on_main(|_| {
+        if let Some(view) = content_view() {
+            press(Some(&view), "v", 9);
+        }
+    });
+}
+
+/// ⌘-Taste über das Menü, für Tests.
+#[cfg(feature = "devtools")]
+pub fn press_command(key: &str, code: u16) {
+    press(None, key, code);
 }
 
 pub fn quit() {

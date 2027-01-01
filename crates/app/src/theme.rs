@@ -10,6 +10,7 @@ use eframe::egui::{
 /// Zeichen aus der Symbolschrift „Material Design Icons“.
 pub mod icon {
     pub const HOME: char = '\u{F06A1}';
+    pub const PASTE: char = '\u{F0192}';
     pub const DOCS: char = '\u{F1518}';
     pub const DOC: char = '\u{F09EE}';
     pub const FILTER: char = '\u{F0233}';

@@ -4,7 +4,7 @@ use eframe::egui::{Align, Button, Key, Layout, RichText, TextEdit, Ui, vec2};
 
 use crate::config::Config;
 use crate::i18n::t;
-use crate::theme;
+use crate::theme::{self, icon};
 
 #[derive(Default)]
 pub struct Login {
@@ -118,11 +118,21 @@ impl Login {
     }
 }
 
+/// Textfeld mit Einfügen-Knopf, damit Zugangsdaten aus einem Passwortmanager leicht hineinkommen.
 fn field(ui: &mut Ui, label: &str, value: &mut String, hint: &str, password: bool) {
     ui.with_layout(Layout::top_down(Align::Min), |ui| {
         let name = ui.label(RichText::new(label).small());
-        let edit = TextEdit::singleline(value).id_salt(label).hint_text(hint).password(password);
-        ui.add(edit.desired_width(f32::INFINITY).margin(vec2(8.0, 6.0))).labelled_by(name.id);
+        ui.horizontal(|ui| {
+            let edit = TextEdit::singleline(value).id_salt(label).hint_text(hint).password(password);
+            let edit = ui.add(edit.desired_width(ui.available_width() - 42.0).margin(vec2(8.0, 6.0)));
+            let edit = edit.labelled_by(name.id);
+            let mut paste = theme::icon_button(ui, icon::PASTE, t("Paste")).clicked();
+            edit.context_menu(|ui| paste |= ui.button(t("Paste")).clicked());
+            if paste {
+                value.clear();
+                edit.request_focus();
+                crate::mac::paste();
+            }
+        });
     });
-    ui.add_space(4.0);
 }
