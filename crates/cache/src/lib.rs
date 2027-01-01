@@ -98,7 +98,10 @@ impl Cache {
     pub fn added(&self, name: &str, document: Option<u64>) -> Result<()> {
         let size = std::fs::metadata(self.place(name))?.len();
         let sql = "INSERT OR REPLACE INTO dateien VALUES (?1, ?2, ?3, ?4)";
-        self.db.lock().unwrap().execute(sql, params![safe(name), size as i64, now(), document.map(|d| d as i64)])?;
+        self.db
+            .lock()
+            .unwrap()
+            .execute(sql, params![safe(name), size as i64, now(), document.map(|d| d as i64)])?;
         Ok(())
     }
 
@@ -236,7 +239,9 @@ impl Cache {
 
 /// Ein Name kann nie aus dem Ordner herausführen.
 fn safe(name: &str) -> String {
-    name.chars().map(|c| if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.') { c } else { '_' }).collect()
+    name.chars()
+        .map(|c| if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.') { c } else { '_' })
+        .collect()
 }
 
 #[cfg(test)]

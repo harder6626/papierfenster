@@ -289,7 +289,11 @@ impl Client {
     }
 
     /// Antwort Stück für Stück, für den KI-Chat.
-    pub async fn stream(&self, path: &str, body: &Value) -> Result<impl Stream<Item = Result<Bytes>> + use<>> {
+    pub async fn stream(
+        &self,
+        path: &str,
+        body: &Value,
+    ) -> Result<impl Stream<Item = Result<Bytes>> + use<>> {
         let res = Self::send(self.request(Method::POST, path)?.json(body)).await?;
         Ok(res.bytes_stream().map_err(Error::from))
     }
@@ -351,16 +355,14 @@ async fn file_part(file: &Path, progress: impl Fn(u64) + Send + Sync + 'static) 
     let input = tokio::fs::File::open(file).await.map_err(Error::File)?;
     let size = input.metadata().await.map_err(Error::File)?.len();
     // `take`: wächst die Datei währenddessen, stimmt die angekündigte Länge trotzdem.
-    let stream = futures_util::stream::try_unfold(
-        (input.take(size), progress),
-        |(mut input, progress)| async move {
+    let stream =
+        futures_util::stream::try_unfold((input.take(size), progress), |(mut input, progress)| async move {
             let mut buf = vec![0; 128 * 1024];
             let n = input.read(&mut buf).await?;
             buf.truncate(n);
             progress(n as u64);
             Ok::<_, std::io::Error>((n > 0).then(|| (Bytes::from(buf), (input, progress))))
-        },
-    );
+        });
     Ok(Part::stream_with_length(Body::wrap_stream(stream), size).file_name(name))
 }
 
@@ -368,7 +370,9 @@ async fn file_part(file: &Path, progress: impl Fn(u64) + Send + Sync + 'static) 
 fn message(body: &[u8]) -> String {
     fn collect(value: &Value, name: &str, out: &mut Vec<String>) {
         match value {
-            Value::String(s) if matches!(name, "" | "detail" | "error" | "non_field_errors") => out.push(s.clone()),
+            Value::String(s) if matches!(name, "" | "detail" | "error" | "non_field_errors") => {
+                out.push(s.clone())
+            }
             Value::String(s) => out.push(format!("{name}: {s}")),
             Value::Array(list) => list.iter().for_each(|v| collect(v, name, out)),
             Value::Object(map) => map.iter().for_each(|(k, v)| collect(v, k, out)),
