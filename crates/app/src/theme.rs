@@ -195,7 +195,10 @@ pub fn install(ctx: &Context) {
     ];
     for (name, path) in system {
         if let Ok(data) = std::fs::read(path) {
-            fonts.font_data.insert(name.into(), Arc::new(FontData::from_owned(data)));
+            // Die Tastenzeichen von Apple sind sehr klein gezeichnet.
+            let scale = if name == "apple" { 1.45 } else { 1.0 };
+            let data = FontData::from_owned(data).tweak(egui::FontTweak { scale, ..Default::default() });
+            fonts.font_data.insert(name.into(), Arc::new(data));
             normal.push(name.into());
         }
     }

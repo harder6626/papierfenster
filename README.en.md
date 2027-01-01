@@ -11,7 +11,7 @@
 
 ## Inbox in the Finder
 On first launch the app creates `~/Paperless Inbox` and shows it in the Finder sidebar.
-- Drop a PDF: the app uploads it and moves it to `Erledigt` (“done”) once the server has finished
+- Drop a PDF: the app uploads it and moves it to `Done` once the server has finished
 - Subfolders become tags: `Paperless Inbox/Invoice/x.pdf` gets the tag “Invoice”
 - On errors the file stays and the app shows why. Nothing is ever deleted or overwritten
 - Works with the window closed, as long as the menu bar icon is visible
