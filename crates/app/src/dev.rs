@@ -30,6 +30,8 @@ pub struct Script {
     scroll: Option<(f32, u32)>,
     /// Nächste Seite, die geöffnet werden soll.
     pub page: Option<String>,
+    /// Schnellsuche umschalten, wie mit dem Tastenkürzel.
+    pub quick: bool,
 }
 
 impl Script {
@@ -107,6 +109,8 @@ impl Script {
                 self.wait = Some(Instant::now() + Duration::from_millis(300));
             }
             "close" => ctx.send_viewport_cmd(ViewportCommand::Close),
+            "quick" => self.quick = true,
+            "show" => crate::mac::show_window(),
             "page" => self.page = Some(p[1].to_owned()),
             "drop" => input.dropped_files.push(std::sync::Arc::new(Dropped(p[1].into()))),
             "quit" => crate::mac::quit(),

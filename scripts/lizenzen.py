@@ -6,20 +6,19 @@ root = pathlib.Path(__file__).resolve().parent.parent
 run = lambda *a: subprocess.run(["cargo", *a], cwd=root, check=True, capture_output=True, text=True).stdout
 used = set()
 for target in ("aarch64-apple-darwin", "x86_64-apple-darwin"):
-    tree = run("tree", "-p", "fotofenster", "-e", "normal", "--target", target, "--prefix", "none", "--format", "{p}")
+    tree = run("tree", "-p", "papierfenster", "-e", "normal", "--target", target, "--prefix", "none", "--format", "{p}")
     used |= {tuple(line.split()[:2]) for line in tree.splitlines() if line}
 packages = [p for p in json.loads(run("metadata", "--format-version", "1"))["packages"]
             if (p["name"], "v" + p["version"]) in used and p["source"]]
 own = root / "scripts/lizenzen"
-parts = ["""Fotofenster für Immich
-Copyright (C) 2026 harder6626
+parts = ["""Papierfenster für Paperless
+Copyright (C) 2027 harder6626
 
-Dieses Programm ist freie Software unter der GNU Affero General Public License, Version 3 (Text unten).
-Es kommt ohne jede Gewährleistung. Quelltext: https://github.com/harder6626/fotofenster
+Dieses Programm ist freie Software unter der GNU General Public License, Version 3 (Text unten).
+Es kommt ohne jede Gewährleistung. Quelltext: https://github.com/harder6626/papierfenster
 
-Inoffizielles Projekt, nicht vom Immich-Team. „Immich“ ist eine Marke ihres Inhabers.
-API-Beschreibung und Texte der Server-Einstellungen: Immich-Projekt, AGPL-3.0, https://github.com/immich-app/immich
-Karten: © OpenStreetMap-Mitwirkende, https://www.openstreetmap.org/copyright
+Inoffizielles Projekt, nicht vom Paperless-ngx-Team.
+API-Beschreibung und ein Teil der Texte: Paperless-ngx, GPL-3.0, https://github.com/paperless-ngx/paperless-ngx
 Geschrieben in Rust, dessen Standardbibliothek unter MIT oder Apache-2.0 steht.
 """, (root / "LICENSE").read_text()]
 for name, file in (("Schrift Google Sans", "GoogleSans-OFL.txt"), ("Material Design Icons", "MaterialDesignIcons.txt"),

@@ -591,11 +591,12 @@ impl App {
         if self.login.is_some() {
             return mac::show_window();
         }
-        self.quick = match self.quick {
-            Some(_) => None,
-            None => Some(Finder::focused()),
-        };
-        mac::wake_for_quick_search();
+        if self.quick.take().is_some() {
+            mac::after_quick_search();
+        } else {
+            self.quick = Some(Finder::focused());
+            mac::wake_for_quick_search();
+        }
         self.backend.ctx.request_repaint();
     }
 
@@ -756,6 +757,10 @@ fn build(route: &Route) -> Box<dyn View> {
 impl eframe::App for App {
     /// Läuft auch, wenn das Fenster versteckt ist.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        #[cfg(feature = "devtools")]
+        if self.dev.busy() {
+            ctx.request_repaint_after(Duration::from_millis(30));
+        }
         while let Ok(run) = self.rx.try_recv() {
             run(self);
         }
@@ -806,7 +811,10 @@ impl eframe::App for App {
                 if let Some(quick) = app.quick
                     && quick.window(&ctx, cx)
                 {
-                    cx.run(|app| app.quick = None);
+                    cx.run(|app| {
+                        app.quick = None;
+                        mac::after_quick_search();
+                    });
                 }
             });
             self.drop_files(&ctx);
@@ -822,6 +830,9 @@ impl eframe::App for App {
     #[cfg(feature = "devtools")]
     fn raw_input_hook(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
         self.dev.inject(ctx, input);
+        if std::mem::take(&mut self.dev.quick) {
+            self.toggle_quick();
+        }
     }
 
     fn on_exit(&mut self) {

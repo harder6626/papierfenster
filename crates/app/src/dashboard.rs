@@ -59,37 +59,50 @@ impl View for Dashboard {
 fn numbers(ui: &mut Ui, cx: &mut Cx) {
     let Some(s) = cx.store.live("statistics/", Duration::from_secs(60)) else { return };
     let inbox: Vec<Rule> = s.ids("inbox_tags").iter().map(|id| Rule::new(22, &id.to_string())).collect();
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
-        for (text, value, route) in [
-            (t("Documents in inbox"), s["documents_inbox"].as_u64(), Route::Documents(inbox)),
-            (t("Total documents"), s["documents_total"].as_u64(), Route::Documents(Vec::new())),
-            (
-                t("Current ASN"),
-                s["current_asn"].as_u64().filter(|n| *n > 0),
-                Route::Documents(vec![Rule::new(18, "false")]),
-            ),
-            (t("Tags"), s["tag_count"].as_u64(), Route::Manage(Kind::Tag)),
-            (t("Correspondents"), s["correspondent_count"].as_u64(), Route::Manage(Kind::Correspondent)),
-            (t("Document types"), s["document_type_count"].as_u64(), Route::Manage(Kind::DocumentType)),
-            (t("Storage paths"), s["storage_path_count"].as_u64(), Route::Manage(Kind::StoragePath)),
-        ] {
-            let Some(value) = value else { continue };
-            let c = theme::of(ui);
-            let card = theme::card(ui).show(ui, |ui| {
-                ui.vertical(|ui| {
-                    ui.set_min_width(112.0);
-                    ui.label(RichText::new(number(value)).font(theme::medium(24.0)));
-                    ui.label(RichText::new(text).size(12.5).color(c.muted));
+    let tiles: Vec<(&str, u64, Route)> = [
+        (t("Documents in inbox"), s["documents_inbox"].as_u64(), Route::Documents(inbox)),
+        (t("Total documents"), s["documents_total"].as_u64(), Route::Documents(Vec::new())),
+        (
+            t("Current ASN"),
+            s["current_asn"].as_u64().filter(|n| *n > 0),
+            Route::Documents(vec![Rule::new(18, "false")]),
+        ),
+        (t("Tags"), s["tag_count"].as_u64(), Route::Manage(Kind::Tag)),
+        (t("Correspondents"), s["correspondent_count"].as_u64(), Route::Manage(Kind::Correspondent)),
+        (t("Document types"), s["document_type_count"].as_u64(), Route::Manage(Kind::DocumentType)),
+        (t("Storage paths"), s["storage_path_count"].as_u64(), Route::Manage(Kind::StoragePath)),
+    ]
+    .into_iter()
+    .filter_map(|(text, value, route)| Some((text, value?, route)))
+    .collect();
+    // Gleich breite Kacheln; so viele nebeneinander, wie ins Fenster passen.
+    let gap = 10.0;
+    let wide = ui.available_width();
+    let columns = (((wide + gap) / 190.0) as usize).clamp(1, tiles.len().max(1));
+    let width = (wide + gap) / columns as f32 - gap;
+    for row in tiles.chunks(columns) {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = gap;
+            for (text, value, route) in row {
+                let c = theme::of(ui);
+                let card = theme::card(ui);
+                let inner = width - card.total_margin().sum().x;
+                let card = card.show(ui, |ui| {
+                    ui.vertical(|ui| {
+                        ui.set_width(inner);
+                        ui.label(RichText::new(number(*value)).font(theme::medium(24.0)));
+                        ui.add(egui::Label::new(RichText::new(*text).size(12.5).color(c.muted)).truncate());
+                    });
                 });
-            });
-            let response = ui.interact(card.response.rect, ui.scope_id().with(text), Sense::click());
-            response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, text));
-            if response.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                cx.go(route);
+                let response = ui.interact(card.response.rect, ui.scope_id().with(text), Sense::click());
+                response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, *text));
+                if response.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                    cx.go(route.clone());
+                }
             }
-        }
-    });
+        });
+        ui.add_space(gap - ui.spacing().item_spacing.y);
+    }
     let types = s.list("document_file_type_counts");
     if types.len() > 1 {
         let total: u64 = types.iter().map(|x| x.number("mime_type_count")).sum();

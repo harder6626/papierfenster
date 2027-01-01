@@ -9,7 +9,7 @@ if [[ ! -x .venv/bin/dmgbuild ]]; then
 fi
 rm -f "$dmg"
 .venv/bin/dmgbuild -s scripts/dmg/aufbau.py -D app="$app" -D symbol="$PWD/crates/app/assets/icon.icns" \
-    -D hintergrund="$PWD/scripts/dmg/hintergrund.tiff" "Fotofenster für Immich" "$dmg" > /dev/null
+    -D hintergrund="$PWD/scripts/dmg/hintergrund.tiff" "Papierfenster für Paperless" "$dmg" > /dev/null
 codesign --force -s - "$dmg"
 hdiutil verify -quiet "$dmg"
 echo "DMG: $dmg"

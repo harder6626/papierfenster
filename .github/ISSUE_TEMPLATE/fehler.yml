@@ -1,0 +1,27 @@
+name: Fehler · Bug
+description: Etwas klappt nicht · Something does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Bitte keine Tokens, Adressen oder echten Dokumente einfügen. · Please do not paste tokens, addresses or real documents."
+  - type: textarea
+    id: what
+    attributes:
+      label: Was ist passiert, was hättest du erwartet? · What happened, what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: Version von App und Server · App and server version
+      description: Steht unten in den Einstellungen · Shown at the bottom of the settings
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: macOS und Chip · macOS and chip
+      placeholder: macOS 27, Apple M2
+    validations:
+      required: true

@@ -188,7 +188,10 @@ impl Finder {
             frame.show(ui, |ui| {
                 ui.set_min_size(ui.available_size());
                 let id = Id::unique("suche-schnell");
-                let edit = TextEdit::singleline(&mut self.text).id(id).font(theme::medium(20.0));
+                let edit = TextEdit::singleline(&mut self.text)
+                    .id(id)
+                    .font(theme::medium(20.0))
+                    .align(egui::Align2::LEFT_CENTER);
                 let response = ui.add(
                     edit.hint_text(t("Search documents and more…"))
                         .desired_width(f32::INFINITY)
@@ -216,7 +219,10 @@ impl Finder {
             close |= ui.input(|i| {
                 let view = i.viewport();
                 // Erst wenn das Fenster schon einmal aktiv war, schließt ein Klick daneben.
-                self.open |= view.focused == Some(true);
+                if view.focused == Some(true) {
+                    self.open = true;
+                    crate::mac::end_veil();
+                }
                 i.key_pressed(Key::Escape)
                     || view.close_requested()
                     || self.open && view.focused == Some(false)

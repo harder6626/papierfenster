@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::ffi::OsStr;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use block2::RcBlock;
@@ -22,6 +23,8 @@ thread_local! {
 }
 
 static CONTEXT: OnceLock<Context> = OnceLock::new();
+/// Das Hauptfenster ist nur durchsichtig da.
+static VEILED: AtomicBool = AtomicBool::new(false);
 /// Vom Finder übergebene Dateien, auch solche, die vor dem Start des Fensters kommen.
 static FILES: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
@@ -70,6 +73,7 @@ pub fn show_window() {
             if window.isMiniaturized() {
                 window.deminiaturize(None);
             }
+            unveil(&window);
             window.makeKeyAndOrderFront(None);
         }
         #[allow(deprecated)]
@@ -79,11 +83,59 @@ pub fn show_window() {
 }
 
 /// Die Schnellsuche braucht eine aktive App, sonst landen Tasten im vorigen Programm.
+///
+/// Bei verstecktem Hauptfenster zeichnet eframe nichts, also auch keine Schnellsuche. Deshalb liegt das
+/// Hauptfenster durchsichtig da, bis die Schnellsuche zu sehen ist (`end_veil`).
 pub fn wake_for_quick_search() {
     on_main(|mtm| {
+        if let Some(window) = window()
+            && !window.isVisible()
+        {
+            if window.isMiniaturized() {
+                window.deminiaturize(None);
+            } else {
+                VEILED.store(true, Ordering::Relaxed);
+                window.setAlphaValue(0.0);
+                window.setIgnoresMouseEvents(true);
+                window.orderFrontRegardless();
+            }
+        }
         #[allow(deprecated)]
         NSApplication::sharedApplication(mtm).activateIgnoringOtherApps(true);
         repaint();
+    });
+}
+
+fn unveil(window: &NSWindow) -> bool {
+    let veiled = VEILED.swap(false, Ordering::Relaxed);
+    if veiled {
+        window.setAlphaValue(1.0);
+        window.setIgnoresMouseEvents(false);
+    }
+    veiled
+}
+
+/// Die Schnellsuche ist zu sehen und hält das Zeichnen selbst am Laufen.
+pub fn end_veil() {
+    if VEILED.load(Ordering::Relaxed) {
+        on_main(|_| {
+            if let Some(window) = window()
+                && VEILED.load(Ordering::Relaxed)
+            {
+                window.orderOut(None);
+                unveil(&window);
+            }
+        });
+    }
+}
+
+/// Nach der Schnellsuche: Ohne Hauptfenster bekommt das vorige Programm die Tasten zurück.
+pub fn after_quick_search() {
+    end_veil();
+    on_main(|mtm| {
+        if window().is_some_and(|w| !w.isVisible() && !w.isMiniaturized()) {
+            NSApplication::sharedApplication(mtm).hide(None);
+        }
     });
 }
 

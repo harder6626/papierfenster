@@ -1,0 +1,10 @@
+name: Idee · Idea
+description: Vorschlag für die App · Suggestion for the app
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Was möchtest du tun können? · What would you like to be able to do?
+    validations:
+      required: true
