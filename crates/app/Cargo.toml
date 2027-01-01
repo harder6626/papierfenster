@@ -1,0 +1,50 @@
+[package]
+name = "papierfenster"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[features]
+# Nur für Bildschirmfotos und Messungen beim Entwickeln.
+devtools = []
+
+[dependencies]
+paperless-api = { path = "../api" }
+papierfenster-cache = { path = "../cache" }
+block2 = "0.6.2"
+eframe = { version = "0.38.1", default-features = false, features = ["wgpu", "default_fonts", "clipboard"] }
+futures-util = "0.3.34"
+global-hotkey = "0.11.0"
+image = { version = "0.25.10", default-features = false, features = ["webp", "png", "jpeg"] }
+keyring = "4.2.0"
+libc = "0.2.180"
+muda = "0.22.3"
+notify = "9.0.1"
+objc2 = "0.6.5"
+objc2-app-kit = "0.3.2"
+objc2-core-foundation = "0.3.2"
+objc2-core-graphics = "0.3.2"
+objc2-foundation = "0.3.2"
+objc2-pdf-kit = "0.3.2"
+objc2-service-management = "0.3.2"
+objc2-user-notifications = "0.3.2"
+raw-window-handle = "0.6.2"
+rfd = "0.18.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.158"
+sha2 = "0.11.0"
+tokio = { version = "1.55.1", features = ["rt-multi-thread", "sync", "time", "macros"] }
+tray-icon = "0.29.0"
+
+[dev-dependencies]
+papierfenster-mock = { path = "../mock" }
+tempfile = "3.27.0"
+tokio = { version = "1.55.1", features = ["net"] }
+
+[package.metadata.bundle]
+name = "Papierfenster"
+identifier = "local.papierfenster"
+icon = ["assets/icon.icns"]
+category = "Productivity"
+short_description = "Papierfenster für Paperless"
