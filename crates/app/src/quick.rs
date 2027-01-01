@@ -130,7 +130,7 @@ impl Finder {
         // Mit Treffern ist der erste Treffer vorgewählt.
         let chosen = if self.chosen == 0 && !hits.is_empty() { 1 } else { self.chosen };
         let mut go = None;
-        ScrollArea::vertical().max_height(440.0).show(ui, |ui| {
+        ScrollArea::vertical().max_height(440.0).min_scrolled_height(440.0).show(ui, |ui| {
             let mut group = "";
             for (i, hit) in hits.iter().enumerate() {
                 if group != hit.group {

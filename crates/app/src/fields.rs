@@ -63,26 +63,31 @@ fn list(
             if enter && let Some(first) = found.first() {
                 pick = Some(Pick::Toggle(first.number("id")));
             }
-            ScrollArea::vertical().max_height(300.0).show_rows(ui, 28.0, found.len(), |ui, rows| {
-                ui.set_min_width(264.0);
-                for item in &found[rows] {
-                    let number = item.number("id");
-                    ui.horizontal(|ui| {
-                        ui.add_space(item.number("depth") as f32 * 14.0);
-                        let symbol = mark(number).unwrap_or(' ');
-                        let color = theme::of(ui).primary;
-                        ui.label(RichText::new(symbol).font(theme::symbols(16.0)).color(color));
-                        if kind == Kind::Tag {
-                            dot(ui, theme::hex(item.text("color")));
-                        }
-                        let space = ui.available_width();
-                        let button = egui::Button::new(label(item)).truncate().frame_when_inactive(false);
-                        if ui.add(button.right_text("").min_size(vec2(space, 26.0))).clicked() {
-                            pick = Some(Pick::Toggle(number));
-                        }
-                    });
-                }
-            });
+            ScrollArea::vertical().max_height(300.0).min_scrolled_height(300.0).show_rows(
+                ui,
+                28.0,
+                found.len(),
+                |ui, rows| {
+                    ui.set_min_width(264.0);
+                    for item in &found[rows] {
+                        let number = item.number("id");
+                        ui.horizontal(|ui| {
+                            ui.add_space(item.number("depth") as f32 * 14.0);
+                            let symbol = mark(number).unwrap_or(' ');
+                            let color = theme::of(ui).primary;
+                            ui.label(RichText::new(symbol).font(theme::symbols(16.0)).color(color));
+                            if kind == Kind::Tag {
+                                dot(ui, theme::hex(item.text("color")));
+                            }
+                            let space = ui.available_width();
+                            let button = egui::Button::new(label(item)).truncate().frame_when_inactive(false);
+                            if ui.add(button.right_text("").min_size(vec2(space, 26.0))).clicked() {
+                                pick = Some(Pick::Toggle(number));
+                            }
+                        });
+                    }
+                },
+            );
             let exact = all.by_name(&text).is_some();
             if create && !wanted.is_empty() && !exact {
                 let name = text.trim().to_owned();
