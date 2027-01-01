@@ -206,7 +206,10 @@ impl Editor {
         }
         for (i, z) in self.draft.list("zones").iter().enumerate() {
             let name = if z.text("name").is_empty() { t("Unnamed") } else { z.text("name") };
-            if ui.add(egui::Button::new(name).min_size(vec2(ui.available_width(), 28.0))).clicked() {
+            if ui
+                .add(egui::Button::new(name).right_text("").min_size(vec2(ui.available_width(), 28.0)))
+                .clicked()
+            {
                 self.zone = Some(i);
                 self.tested = None;
                 self.page = z["page"].as_u64().unwrap_or(1).max(1);

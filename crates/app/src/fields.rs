@@ -48,7 +48,7 @@ fn list(
         |ui| {
             let mut text: String = ui.data(|d| d.get_temp(id)).unwrap_or_default();
             let edit = TextEdit::singleline(&mut text).id(id.with("suche")).hint_text(t("Search"));
-            let edit = ui.add(edit.desired_width(f32::INFINITY));
+            let edit = ui.add(edit.desired_width(f32::INFINITY).align(egui::Align2::LEFT_CENTER));
             if !ui.data(|d| d.get_temp::<bool>(id.with("offen")).unwrap_or(false)) {
                 edit.request_focus();
                 ui.data_mut(|d| d.insert_temp(id.with("offen"), true));
@@ -77,7 +77,7 @@ fn list(
                         }
                         let space = ui.available_width();
                         let button = egui::Button::new(label(item)).truncate().frame_when_inactive(false);
-                        if ui.add(button.min_size(vec2(space, 26.0))).clicked() {
+                        if ui.add(button.right_text("").min_size(vec2(space, 26.0))).clicked() {
                             pick = Some(Pick::Toggle(number));
                         }
                     });
@@ -642,7 +642,12 @@ pub fn documents(ui: &mut Ui, cx: &mut Cx, ids: &mut Vec<u64>, width: f32) -> bo
     let id = button.id.with("suche");
     Popup::menu(&button).close_behavior(PopupCloseBehavior::CloseOnClickOutside).width(320.0).show(|ui| {
         let mut text: String = ui.data(|d| d.get_temp(id)).unwrap_or_default();
-        ui.add(TextEdit::singleline(&mut text).hint_text(t("Title")).desired_width(f32::INFINITY));
+        ui.add(
+            TextEdit::singleline(&mut text)
+                .hint_text(t("Title"))
+                .desired_width(f32::INFINITY)
+                .align(egui::Align2::LEFT_CENTER),
+        );
         let mut pairs = vec![("fields", "id,title,created".to_owned()), ("page_size", "12".to_owned())];
         if !text.trim().is_empty() {
             pairs.push(("title__icontains", text.trim().to_owned()));
@@ -652,7 +657,7 @@ pub fn documents(ui: &mut Ui, cx: &mut Cx, ids: &mut Vec<u64>, width: f32) -> bo
             let (number, title) = (doc.number("id"), doc.text("title"));
             let title = format!("{title}  ·  {}", i18n::date(doc.text("created")));
             let button = egui::Button::new(title).truncate().frame_when_inactive(false);
-            if !ids.contains(&number) && ui.add(button.min_size(vec2(300.0, 26.0))).clicked() {
+            if !ids.contains(&number) && ui.add(button.right_text("").min_size(vec2(300.0, 26.0))).clicked() {
                 ids.push(number);
                 changed = true;
                 ui.close();

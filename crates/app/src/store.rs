@@ -350,11 +350,52 @@ impl Store {
                             app.say(text);
                         }
                         then.into_iter().for_each(|f| f(app, &value));
+                        if let Some(task) = value["task_id"].as_str() {
+                            app.store.follow(task.to_owned(), refresh);
+                        }
                     }
                     Err(e) => {
                         app.say(format!("{} {}", t(what), explain(&e)));
                         failed.into_iter().for_each(|f| f(app, &Value::Null));
                     }
+                }
+            },
+        );
+    }
+
+    /// Sammelaktionen erledigt der Server erst nach der Antwort. Danach noch einmal neu laden.
+    fn follow(&self, task: String, refresh: Vec<&'static str>) {
+        self.backend.fetch(
+            move |c: Client| async move {
+                let mut wait = Duration::from_millis(300);
+                let end = Instant::now() + Duration::from_secs(600);
+                while Instant::now() < end {
+                    tokio::time::sleep(wait).await;
+                    wait = (wait * 3 / 2).min(Duration::from_secs(5));
+                    // Ohne das Recht, Aufgaben zu sehen, bleibt nur kurzes Warten.
+                    let found = match c.task(&task).await {
+                        Err(Error::Forbidden) => {
+                            tokio::time::sleep(Duration::from_secs(3)).await;
+                            return Ok(Value::Null);
+                        }
+                        other => other?,
+                    };
+                    if let Some(found) = found
+                        && matches!(found.text("status"), "success" | "failure" | "revoked")
+                    {
+                        return Ok(found);
+                    }
+                }
+                Ok(Value::Null)
+            },
+            move |app, result| {
+                refresh.iter().for_each(|r| app.store.refresh(r));
+                match result {
+                    Ok(task) if matches!(task.text("status"), "failure" | "revoked") => {
+                        app.say(t("The server could not finish the change. Details are under “File tasks”."));
+                    }
+                    Ok(_) => {}
+                    Err(e) => eprintln!("Aufgabe: {e}"),
                 }
             },
         );

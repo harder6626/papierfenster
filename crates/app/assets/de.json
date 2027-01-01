@@ -813,6 +813,7 @@
  "The license texts are only included in the finished app.": "Die Lizenztexte liegen nur in der fertigen App.",
  "The link then no longer works.": "Der Link funktioniert dann nicht mehr.",
  "The server address is invalid.": "Die Server-Adresse ist ungültig.",
+ "The server could not finish the change. Details are under “File tasks”.": "Der Server konnte die Änderung nicht abschließen. Mehr dazu unter „Dateiaufgaben“.",
  "The server could not process the file.": "Der Server konnte die Datei nicht verarbeiten.",
  "The server is processing the document…": "Der Server verarbeitet das Dokument…",
  "The server is working on it.": "Der Server arbeitet daran.",
