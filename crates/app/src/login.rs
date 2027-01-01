@@ -83,6 +83,12 @@ impl Login {
             ui.add_space(12.0);
             if let Some(message) = &self.message {
                 ui.colored_label(theme::of(ui).danger, message);
+                // Nie von selbst auf http wechseln: Das Passwort ginge unverschlüsselt hinaus.
+                if !self.server.contains("://") {
+                    ui.label(t(
+                        "The app tried https. If your server has no encryption, type http:// in front.",
+                    ));
+                }
             }
             if self.server.trim().starts_with("http://") {
                 let text = t("This connection is not encrypted. Use it only in your own network.");

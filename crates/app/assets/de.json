@@ -803,6 +803,7 @@
  "The AI is reading the document…": "Die KI liest das Dokument…",
  "The API token is invalid.": "Das API-Token ist ungültig.",
  "The app itself also uses this token. A new one logs out all other apps that use it.": "Auch diese App benutzt das Token. Ein neues meldet alle anderen Apps ab, die es verwenden.",
+ "The app tried https. If your server has no encryption, type http:// in front.": "Versucht wurde https. Hat dein Server keine Verschlüsselung, schreib http:// davor.",
  "The code is not correct.": "Der Code stimmt nicht.",
  "The code is wrong or expired.": "Der Code ist falsch oder abgelaufen.",
  "The document has unsaved changes.": "Das Dokument hat ungespeicherte Änderungen.",
