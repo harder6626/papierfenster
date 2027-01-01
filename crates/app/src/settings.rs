@@ -9,13 +9,14 @@ use crate::shell::Route;
 use crate::sidebar::Sidebar;
 use crate::theme;
 use crate::view::{Cx, View, choice, header, muted, page, section, switch};
-use crate::{App, autostart};
+use crate::{App, autostart, print};
 
 pub struct Settings {
     /// Wartet auf das neue Kürzel.
     recording: bool,
     in_sidebar: Option<bool>,
     at_login: bool,
+    in_print_menu: bool,
     /// Größe der Offline-Dateien.
     used: u64,
     rights: Option<Permissions>,
@@ -23,7 +24,14 @@ pub struct Settings {
 
 impl Settings {
     pub fn new() -> Self {
-        Self { recording: false, in_sidebar: None, at_login: autostart::is_on(), used: 0, rights: None }
+        Self {
+            recording: false,
+            in_sidebar: None,
+            at_login: autostart::is_on(),
+            in_print_menu: print::is_on(),
+            used: 0,
+            rights: None,
+        }
     }
 
     fn inbox(&mut self, ui: &mut Ui, cx: &mut Cx) {
@@ -110,6 +118,16 @@ impl Settings {
                 match autostart::set(on) {
                     Ok(()) => self.at_login = on,
                     Err(e) => cx.say(e),
+                }
+            }
+        });
+        ui.add_enabled_ui(print::available(), |ui| {
+            let mut on = self.in_print_menu;
+            let text = t("In any app: Print → PDF → “Send to Papierfenster”");
+            if switch(ui, &mut on, t("Show in the print dialog"), text) {
+                match print::set(on) {
+                    Ok(()) => self.in_print_menu = on,
+                    Err(e) => cx.say(e.to_string()),
                 }
             }
         });

@@ -22,6 +22,7 @@ hand (select it in the Finder, ⌃⌘T).
 ## More
 - **Quick search** from anywhere with ⌃⌥P (configurable)
 - **Finder:** right click → Services → “Send to Papierfenster”, or “Open with”
+- **Printing:** in any app, Print → PDF → “Send to Papierfenster” puts the document into Paperless
 - **Notification** when a document is ready; a click opens it
 - **Offline reading:** recent and pinned documents
 - Almost everything from the web interface, including administration and the PDF editor:

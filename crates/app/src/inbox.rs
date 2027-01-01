@@ -68,8 +68,8 @@ pub struct Item {
     pub size: u64,
     pub sent: Arc<AtomicU64>,
     pub state: State,
-    /// Aus der Inbox: Ordner der Inbox und Merkmal für das Tagebuch.
-    inbox: Option<(PathBuf, String)>,
+    /// Aus einem überwachten Ordner, mit Merkmal für das Tagebuch.
+    inbox: Option<(Watched, String)>,
     /// Nach Netzproblemen erst später wieder versuchen.
     not_before: Option<Instant>,
 }
@@ -192,33 +192,31 @@ impl Engine {
         new
     }
 
-    fn item(&self, path: PathBuf, size: u64, inbox: Option<(PathBuf, String)>) -> Item {
+    fn item(&self, path: PathBuf, size: u64, inbox: Option<(Watched, String)>) -> Item {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         Item { id, path, size, sent: Arc::default(), state: State::Waiting, inbox, not_before: None }
     }
 
-    /// Läuft, bis [`Self::stop`] oder ein neuer Aufruf kommt. `folder` = überwachte Inbox.
-    pub async fn work(self: Arc<Self>, target: Target, folder: Option<PathBuf>) {
+    /// Läuft, bis [`Self::stop`] oder ein neuer Aufruf kommt. `folders` = Inbox und Gedrucktes.
+    pub async fn work(self: Arc<Self>, target: Target, folders: Vec<Watched>) {
         let run = self.run.fetch_add(1, Ordering::SeqCst) + 1;
         self.wake.notify_one();
         let this = self.clone();
         // Hält die Beobachtung am Leben, solange diese Aufgabe läuft.
-        let _watcher = folder.as_ref().and_then(|folder| {
+        let _watcher = (!folders.is_empty()).then(|| {
             let mut watcher = notify::recommended_watcher(move |_| this.wake.notify_one())
                 .map_err(|e| eprintln!("Inbox: {e}"))
                 .ok()?;
-            watcher
-                .watch(folder, notify::RecursiveMode::Recursive)
-                .map_err(|e| eprintln!("Inbox: {e}"))
-                .ok()?;
+            for w in &folders {
+                if let Err(e) = watcher.watch(&w.folder, notify::RecursiveMode::Recursive) {
+                    eprintln!("Inbox: {e}");
+                }
+            }
             Some(watcher)
         });
         let mut seen: HashMap<String, Instant> = HashMap::new();
         while self.run.load(Ordering::SeqCst) == run {
-            let mut soon = false;
-            if let Some(folder) = &folder {
-                soon = self.look(folder, &target.account, &mut seen).await;
-            }
+            let soon = self.look(&folders, &target.account, &mut seen).await;
             self.start(&target, run);
             let pause = if soon { SETTLE } else { LOOK };
             let _ = tokio::time::timeout(pause, self.wake.notified()).await;
@@ -227,19 +225,23 @@ impl Engine {
         }
     }
 
-    /// Sieht den Ordner durch. `true` = bald wieder nachsehen, weil noch etwas kopiert wird.
-    async fn look(&self, folder: &Path, account: &str, seen: &mut HashMap<String, Instant>) -> bool {
-        let root = folder.to_owned();
-        let Ok(files) = tokio::task::spawn_blocking(move || collect(vec![root.clone()], Some(&root))).await
-        else {
-            return false;
+    /// Sieht die Ordner durch. `true` = bald wieder nachsehen, weil noch etwas kopiert wird.
+    async fn look(&self, folders: &[Watched], account: &str, seen: &mut HashMap<String, Instant>) -> bool {
+        let roots = folders.to_vec();
+        let all = move || -> Vec<(Watched, PathBuf, u64)> {
+            let files = |w: Watched| {
+                let files = collect(vec![w.folder.clone()], Some(&w.folder));
+                files.into_iter().map(move |(path, size)| (w.clone(), path, size))
+            };
+            roots.into_iter().flat_map(files).collect()
         };
+        let Ok(files) = tokio::task::spawn_blocking(all).await else { return false };
         let now = Instant::now();
         let mut soon = false;
-        let marks: HashSet<String> = files.iter().map(|(p, size)| mark(p, *size)).collect();
+        let marks: HashSet<String> = files.iter().map(|(_, p, size)| mark(p, *size)).collect();
         seen.retain(|m, _| marks.contains(m));
         let mut changed = false;
-        for (path, size) in files {
+        for (watched, path, size) in files {
             let mark = mark(&path, size);
             let since = *seen.entry(mark.clone()).or_insert(now);
             let known = self.items.lock().unwrap().iter().any(|i| {
@@ -253,7 +255,7 @@ impl Engine {
                 soon = true;
                 continue;
             }
-            let mut item = self.item(path.clone(), size, Some((folder.to_owned(), mark.clone())));
+            let mut item = self.item(path.clone(), size, Some((watched, mark.clone())));
             if let Some(Step::Failed { reason }) = self.cache.step(account, &mark) {
                 item.state = State::Failed(reason);
             }
@@ -356,7 +358,7 @@ impl Engine {
     }
 
     async fn one(&self, target: &Target, item: &Item, run: u64) -> Result<State, Trouble> {
-        let Some((folder, mark)) = &item.inbox else {
+        let Some((watched, mark)) = &item.inbox else {
             let (task, known) = self.send(target, item, &[]).await?;
             return match task {
                 Some(task) => self.wait(target, &task, run).await,
@@ -373,7 +375,7 @@ impl Engine {
                 self.wait(target, &task, run).await
             }
             Some(Step::Failed { .. }) | None => {
-                let tags = self.tags(target, folder, &item.path).await?;
+                let tags = self.tags(target, &watched.folder, &item.path).await?;
                 match self.send(target, item, &tags).await? {
                     (Some(task), _) => {
                         note(&Step::Sent { task: task.clone() })?;
@@ -387,8 +389,8 @@ impl Engine {
         match state {
             Ok(state) => {
                 note(&Step::Stored { document: state.document() })?;
-                let (folder, path, mark) = (folder.clone(), item.path.clone(), mark.clone());
-                tokio::task::spawn_blocking(move || put_away(&folder, &path, &mark))
+                let (watched, path, mark) = (watched.clone(), item.path.clone(), mark.clone());
+                tokio::task::spawn_blocking(move || put_away(&watched, &path, &mark))
                     .await
                     .map_err(|e| Trouble::Later(e.to_string()))?
                     .map_err(|e| Trouble::Later(e.to_string()))?;
@@ -477,6 +479,14 @@ impl Engine {
     }
 }
 
+/// Ein überwachter Ordner.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Watched {
+    pub folder: PathBuf,
+    /// Gedrucktes: nach dem Hochladen löschen statt nach „Erledigt“ verschieben.
+    pub printed: bool,
+}
+
 /// Warum eine Datei gerade nicht fertig wurde.
 #[derive(Debug)]
 enum Trouble {
@@ -540,18 +550,26 @@ fn done_folder(inbox: &Path) -> PathBuf {
     existing.unwrap_or_else(|| inbox.join(if is_german() { DONE[0] } else { DONE[1] }))
 }
 
-/// Verschiebt eine fertige Datei, ohne je etwas zu überschreiben.
-fn put_away(inbox: &Path, file: &Path, mark_before: &str) -> std::io::Result<()> {
+/// Räumt eine fertige Datei weg, ohne je etwas zu überschreiben.
+fn put_away(watched: &Watched, file: &Path, mark_before: &str) -> std::io::Result<()> {
     let Ok(meta) = std::fs::symlink_metadata(file) else { return Ok(()) };
     if mark(file, meta.len()) != mark_before {
         // Inzwischen geändert: gilt als neue Datei und bleibt liegen.
         return Ok(());
     }
-    let folder = done_folder(inbox);
+    if watched.printed {
+        return std::fs::remove_file(file);
+    }
+    let folder = done_folder(&watched.folder);
     std::fs::create_dir_all(&folder)?;
     let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    move_new(file, &folder, &name)
+}
+
+/// Verschiebt in einen Ordner und nimmt einen freien Namen, falls es ihn schon gibt.
+pub fn move_new(file: &Path, folder: &Path, name: &str) -> std::io::Result<()> {
     for _ in 0..100 {
-        match rename_new(file, &free_name(&folder, &name)) {
+        match rename_new(file, &free_name(folder, name)) {
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
             other => return other,
         }
@@ -660,6 +678,7 @@ mod tests {
         async fn new() -> Self {
             let dir = tempfile::tempdir().unwrap();
             std::fs::create_dir(dir.path().join("inbox")).unwrap();
+            std::fs::create_dir(dir.path().join("gedruckt")).unwrap();
             let mock = Mock::start().await;
             let (engine, reports) = Self::engine(dir.path());
             Self { dir, mock, engine, reports }
@@ -675,7 +694,13 @@ mod tests {
         fn run(&self) {
             let client = Client::new(&self.mock.url, Some("geheim")).unwrap();
             let target = Target { client, account: "ich".into() };
-            tokio::spawn(self.engine.clone().work(target, Some(self.inbox(""))));
+            tokio::spawn(self.engine.clone().work(
+                target,
+                vec![
+                    Watched { folder: self.inbox(""), printed: false },
+                    Watched { folder: self.inbox("").with_file_name("gedruckt"), printed: true },
+                ],
+            ));
         }
 
         /// Wie ein Neustart der App: neuer Zustand, gleiches Tagebuch.
@@ -725,6 +750,24 @@ mod tests {
         w.until("Meldung", |w| !w.reports.lock().unwrap().is_empty()).await;
         assert_eq!(w.reports.lock().unwrap()[0].done.len(), 1);
         assert_eq!(w.mock.uploads().len(), 1);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn printed_files_survive_until_the_server_has_them() {
+        let mut w = World::new().await;
+        w.mock.hold_tasks(true);
+        w.put("../gedruckt/Brief.pdf", PDF);
+        w.run();
+        let processing = |w: &World| w.engine.items().iter().any(|i| i.state == State::Processing);
+        w.until("Verarbeitung", processing).await;
+        w.restart();
+        w.until("Verarbeitung nach Neustart", processing).await;
+        assert!(w.inbox("../gedruckt/Brief.pdf").exists(), "noch nicht bestätigt, also noch da");
+        w.mock.hold_tasks(false);
+        w.until("gelöscht", |w| !w.inbox("../gedruckt/Brief.pdf").exists()).await;
+        assert_eq!(w.mock.uploads().len(), 1);
+        assert!(w.mock.uploads()[0].tags.is_empty());
+        assert!(!w.inbox("Done").exists() && !w.inbox("../gedruckt/Done").exists());
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -817,7 +860,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("a.pdf");
         std::fs::write(&file, PDF).unwrap();
-        put_away(dir.path(), &file, "andere|1|2").unwrap();
-        assert!(file.exists());
+        for printed in [false, true] {
+            put_away(&Watched { folder: dir.path().into(), printed }, &file, "andere|1|2").unwrap();
+            assert!(file.exists());
+        }
     }
 }

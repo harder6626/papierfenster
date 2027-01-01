@@ -16,7 +16,8 @@ Verglichen mit Paperless-ngx 3.6.3: alle Seiten, Einstellungen und Server-Adress
 - **Konto:** Profil, Token, Zwei-Faktor-Anmeldung, Einstellungen, KI-Chat und KI-Vorschläge (falls am Server an)
 
 ## Nur in der App
-Inbox-Ordner, Unterordner als Tags, Schnellsuche, Dienste und „Öffnen mit“, Mitteilungen, Offline-Lesen, Menüleiste
+Inbox-Ordner, Unterordner als Tags, Schnellsuche, Dienste und „Öffnen mit“, „An Papierfenster“ im
+Druckdialog, Mitteilungen, Offline-Lesen, Menüleiste
 
 ## Im Browser
 - Django-Verwaltung

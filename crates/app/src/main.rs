@@ -31,6 +31,7 @@ mod pages;
 mod pdf;
 mod pdfedit;
 mod people;
+mod print;
 mod quick;
 mod session;
 mod settings;
@@ -60,7 +61,7 @@ use backend::{Backend, Run};
 use config::Config;
 use i18n::{count, t, tf};
 use images::Images;
-use inbox::{Engine, Report, State, Target};
+use inbox::{Engine, Report, State, Target, Watched};
 use login::Login;
 use menu::{Command, Tray};
 use quick::Finder;
@@ -448,6 +449,7 @@ impl App {
             }
             self.tray = None;
             self.tray = Tray::new().ok();
+            print::refresh();
         }
         if before.hotkey != self.config.hotkey {
             self.set_hotkey();
@@ -501,8 +503,56 @@ impl App {
         if let Some(task) = self.uploader.take() {
             task.abort();
         }
-        let folder = self.config.inbox.on.then(|| self.prepare_inbox()).flatten();
-        self.uploader = Some(self.backend.spawn(self.engine.clone().work(target, folder)));
+        self.offer_printing();
+        let inbox = self.config.inbox.on.then(|| self.prepare_inbox()).flatten();
+        let printed = print::folder().map_err(|e| eprintln!("Gedrucktes: {e}")).ok();
+        let folders = [(inbox, false), (printed, true)];
+        let folders = folders.into_iter().filter_map(|(f, printed)| Some(Watched { folder: f?, printed }));
+        self.uploader = Some(self.backend.spawn(self.engine.clone().work(target, folders.collect())));
+    }
+
+    /// Trägt die App beim ersten Mal ins PDF-Menü des Druckdialogs ein.
+    fn offer_printing(&mut self) {
+        if self.config.in_print_menu {
+            return print::refresh();
+        }
+        if !print::available() {
+            return;
+        }
+        if let Err(e) = print::set(true) {
+            eprintln!("Druckmenü: {e}");
+        }
+        self.config.in_print_menu = true;
+        self.config.save();
+    }
+
+    /// Dateien vom Finder oder aus dem Druckdialog.
+    fn receive(&mut self, files: Vec<PathBuf>) {
+        let (temporary, lasting): (Vec<_>, Vec<_>) = files.into_iter().partition(|f| print::is_temporary(f));
+        let kept = print::folder().and_then(|to| {
+            // Auch nach einem Fehler noch die übrigen aufheben.
+            let results: Vec<_> = temporary.iter().map(|f| print::keep(f, &to)).collect();
+            results.into_iter().collect::<std::io::Result<()>>()
+        });
+        match kept {
+            _ if temporary.is_empty() => {}
+            Err(e) => {
+                let text = e.to_string();
+                notify_user::show(t("Upload failed"), &text, None);
+                self.say(tf("The document could not be accepted: {}", &[&text]));
+            }
+            Ok(()) if self.login.is_some() => {
+                self.say(t("The document is uploaded as soon as you are logged in."));
+            }
+            Ok(()) => self.say(count(
+                temporary.len() as u64,
+                "{} file is being uploaded.",
+                "{} files are being uploaded.",
+            )),
+        }
+        if !lasting.is_empty() {
+            self.upload(lasting);
+        }
     }
 
     /// Legt den Ordner an und trägt ihn beim ersten Mal in die Seitenleiste ein.
@@ -766,7 +816,7 @@ impl eframe::App for App {
         }
         let files = mac::take_files();
         if !files.is_empty() {
-            self.upload(files);
+            self.receive(files);
         }
         if let Some(tray) = &mut self.tray {
             let items = self.engine.items();

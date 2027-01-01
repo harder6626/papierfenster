@@ -23,6 +23,8 @@ pub struct Config {
     pub inbox: Inbox,
     /// Kürzel der Schnellsuche; leer = aus.
     pub hotkey: String,
+    /// Schon einmal ins PDF-Menü des Druckdialogs eingetragen; danach entscheidet nur noch der Nutzer.
+    pub in_print_menu: bool,
     pub notify_done: bool,
     pub notify_failed: bool,
     /// Nach dem Schließen des Fensters in der Menüleiste weiterlaufen.
@@ -78,6 +80,7 @@ impl Default for Config {
             cache_gb: 2,
             inbox: Inbox::default(),
             hotkey: "Control+Alt+KeyP".into(),
+            in_print_menu: false,
             notify_done: true,
             notify_failed: true,
             keep_running: true,
@@ -87,7 +90,7 @@ impl Default for Config {
 }
 
 /// Ordner im Benutzerordner; beim Testen in einem eigenen Ordner.
-fn home(sub: &str) -> PathBuf {
+pub fn home(sub: &str) -> PathBuf {
     #[cfg(feature = "devtools")]
     if let Some(dir) = std::env::var_os("PAPIERFENSTER_DIR") {
         return PathBuf::from(dir).join(sub);

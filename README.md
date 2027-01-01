@@ -27,6 +27,7 @@ den Weg von Hand (Ordner im Finder markieren, ⌃⌘T).
 ## Außerdem
 - **Schnellsuche** von überall mit ⌃⌥P (änderbar)
 - **Finder:** Rechtsklick → Dienste → „An Papierfenster senden“, oder „Öffnen mit“
+- **Drucken:** in jeder App Drucken → PDF → „An Papierfenster“, und das Dokument landet in Paperless
 - **Mitteilung**, wenn ein Dokument fertig ist; ein Klick öffnet es
 - **Offline lesen:** zuletzt geöffnete und angeheftete Dokumente
 - Fast alles aus der Web-Oberfläche, auch Verwaltung und PDF-Editor: [Funktionsliste](docs/funktionen.md)
