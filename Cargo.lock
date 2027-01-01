@@ -3295,7 +3295,7 @@ dependencies = [
 
 [[package]]
 name = "paperless-api"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bytes",
  "futures-util",
@@ -3308,7 +3308,7 @@ dependencies = [
 
 [[package]]
 name = "papierfenster"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "block2 0.6.2",
  "eframe",
@@ -3345,7 +3345,7 @@ dependencies = [
 
 [[package]]
 name = "papierfenster-cache"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rusqlite",
  "serde_json",
@@ -3355,7 +3355,7 @@ dependencies = [
 
 [[package]]
 name = "papierfenster-mock"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "serde_json",
